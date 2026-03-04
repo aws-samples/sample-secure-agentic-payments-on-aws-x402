@@ -1,0 +1,536 @@
+/* ── Layout ─────────────────────────────────────────────────── */
+.main {
+  min-height: 100vh;
+  padding: 1.5rem;
+}
+
+.container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ── Header ────────────────────────────────────────────────── */
+.header {
+  text-align: center;
+  color: white;
+  margin-bottom: 2rem;
+  position: relative;
+}
+
+.header h1 {
+  font-size: 2rem;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.header p {
+  font-size: 1rem;
+  opacity: 0.8;
+}
+
+.settingsButton {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0.5rem 1rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  color: white;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.settingsButton:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ── Controls ──────────────────────────────────────────────── */
+.controls {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.input {
+  padding: 0.6rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  font-size: 0.95rem;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  min-width: 200px;
+}
+
+.input::placeholder { color: rgba(255, 255, 255, 0.5); }
+.input:focus { outline: none; border-color: rgba(255, 255, 255, 0.5); }
+
+.button {
+  padding: 0.6rem 1.8rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  color: white;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Mode Toggle ────────────────────────────────────────────── */
+.modeToggle {
+  display: flex;
+  gap: 0.25rem;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.2rem;
+  border-radius: 8px;
+}
+
+.modeActive {
+  padding: 0.5rem 1.2rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 6px;
+  color: white;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modeInactive {
+  padding: 0.5rem 1.2rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.modeInactive:hover:not(:disabled) { color: white; }
+.modeActive:disabled, .modeInactive:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Blockchain Warning ────────────────────────────────────── */
+.realModeWarning {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 10px;
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.warningTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+  color: #fbbf24;
+}
+
+.realModeWarning p { font-size: 0.9rem; line-height: 1.5; }
+
+.requirements {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 6px;
+}
+
+.requirements ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+
+.requirements li { margin: 0.2rem 0; }
+
+.faucetLinks {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.faucetLinks a {
+  padding: 0.4rem 0.8rem;
+  background: rgba(16, 185, 129, 0.7);
+  border-radius: 6px;
+  color: white;
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: background 0.2s;
+}
+
+.faucetLinks a:hover { background: rgba(16, 185, 129, 0.9); }
+
+/* ── Two-Column Content ────────────────────────────────────── */
+.contentGrid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .contentGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Timeline ──────────────────────────────────────────────── */
+.timeline {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  max-height: 650px;
+  overflow-y: auto;
+}
+
+.timeline::-webkit-scrollbar { width: 6px; }
+.timeline::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 6px; }
+.timeline::-webkit-scrollbar-thumb { background: #aaa; border-radius: 6px; }
+
+.phaseLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #6b7280;
+  padding: 0.6rem 0 0.3rem 3.5rem;
+  border-top: 1px solid #e5e7eb;
+  margin-top: 0.5rem;
+}
+
+.phaseLabel:first-child {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.step {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.stepIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.stepContent {
+  flex: 1;
+  background: #f9fafb;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid #e5e7eb;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.stepHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.2rem;
+}
+
+.stepActor {
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.5px;
+}
+
+.stepTime {
+  color: #9ca3af;
+  font-size: 0.75rem;
+  font-family: monospace;
+}
+
+.stepAction {
+  color: #1f2937;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  line-height: 1.4;
+}
+
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.badge402 {
+  background: #ef4444;
+  color: white;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.stepDetails {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  background: white;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+}
+
+.detailRow {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.detailKey {
+  color: #6b7280;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.detailValue {
+  color: #374151;
+  font-family: monospace;
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: #9ca3af;
+  font-size: 1rem;
+}
+
+/* ── Results Panel ──────────────────────────────────────────── */
+.resultsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  position: sticky;
+  top: 1.5rem;
+}
+
+.emptyResults {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.9rem;
+}
+
+/* ── Transaction Card ──────────────────────────────────────── */
+.txHashCard {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 12px;
+  padding: 1.2rem;
+  animation: slideIn 0.4s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.txHashCard h3 {
+  color: #10b981;
+  margin-bottom: 0.6rem;
+  font-size: 1.1rem;
+}
+
+.simulationNotice {
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.6rem;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.8rem;
+}
+
+.txHash {
+  font-family: monospace;
+  color: white;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  word-break: break-all;
+  margin-bottom: 0.6rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.etherscanLink {
+  display: inline-block;
+  color: #10b981;
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: transform 0.2s;
+}
+
+.etherscanLink:hover { transform: translateX(3px); }
+
+/* ── Weather Card ──────────────────────────────────────────── */
+.weatherCard {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 12px;
+  padding: 1.2rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  animation: slideIn 0.4s ease;
+}
+
+.weatherCard h2 {
+  color: #1f2937;
+  margin-bottom: 1rem;
+  font-size: 1.3rem;
+}
+
+.weatherDetails {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.weatherItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.weatherLabel {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.weatherValue {
+  color: #1f2937;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.paidBadge {
+  margin-top: 0.75rem;
+  padding: 0.4rem 0.8rem;
+  background: #ecfdf5;
+  color: #059669;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid #a7f3d0;
+}
+
+/* ── Settings Panel ────────────────────────────────────────── */
+.settingsPanel {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.settingsPanel h3 {
+  color: white;
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+.settingSection {
+  margin-bottom: 1rem;
+}
+
+.settingSection label {
+  display: block;
+  color: rgba(255, 255, 255, 0.8);
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.allowlistContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.allowlistItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.7rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  color: white;
+  font-size: 0.85rem;
+}
+
+.removeButton {
+  background: rgba(239, 68, 68, 0.7);
+  border: none;
+  color: white;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.removeButton:hover { background: rgba(239, 68, 68, 1); }
+
+.addAllowlist {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.addButton {
+  padding: 0.6rem 1rem;
+  background: rgba(16, 185, 129, 0.7);
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.addButton:hover { background: rgba(16, 185, 129, 0.9); }
+
+.closeButton {
+  padding: 0.5rem 1.5rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  color: white;
+  font-size: 0.9rem;
+  cursor: pointer;
+  margin-top: 0.5rem;
+}
+
+.closeButton:hover { background: rgba(255, 255, 255, 0.2); }

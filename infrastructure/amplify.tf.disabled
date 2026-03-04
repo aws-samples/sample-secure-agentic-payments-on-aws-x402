@@ -1,0 +1,134 @@
+# AWS Amplify Hosting for Frontend
+# Hosts the Next.js frontend with support for API routes
+
+# Amplify App
+resource "aws_amplify_app" "frontend" {
+  name       = "${var.project_name}-frontend-${var.environment}"
+  repository = var.github_repository_url
+
+  # GitHub access token for private repositories
+  access_token = var.github_access_token != "" ? var.github_access_token : null
+
+  # Build settings for Next.js
+  build_spec = <<-EOT
+    version: 1
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - cd frontend
+            - npm ci
+        build:
+          commands:
+            - npm run build
+      artifacts:
+        baseDirectory: frontend/.next
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - frontend/node_modules/**/*
+    appRoot: frontend
+  EOT
+
+  # Environment variables for the frontend
+  environment_variables = {
+    AWS_REGION              = var.aws_region
+    LAMBDA_FUNCTION_NAME    = module.lambda.function_name
+    NEXT_PUBLIC_WEATHER_API_URL = "${aws_api_gateway_deployment.weather_api.invoke_url}/weather"
+    # AWS credentials will be added via Amplify console for security
+  }
+
+  # Enable auto branch creation for feature branches
+  enable_auto_branch_creation = false
+  enable_branch_auto_build    = true
+
+  # Custom rules for Next.js routing
+  custom_rule {
+    source = "/<*>"
+    status = "404"
+    target = "/index.html"
+  }
+
+  custom_rule {
+    source = "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>"
+    status = "200"
+    target = "/index.html"
+  }
+
+  tags = {
+    Name = "${var.project_name}-frontend"
+  }
+}
+
+# Main branch
+resource "aws_amplify_branch" "main" {
+  app_id      = aws_amplify_app.frontend.id
+  branch_name = var.github_branch_name
+
+  enable_auto_build = true
+
+  framework = "Next.js - SSR"
+  stage     = "PRODUCTION"
+
+  tags = {
+    Name = "${var.project_name}-frontend-main"
+  }
+}
+
+# IAM role for Amplify
+resource "aws_iam_role" "amplify" {
+  name = "${var.project_name}-amplify-role-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "amplify.amazonaws.com"
+        }
+      }
+    ]
+  })
+
+  tags = {
+    Name = "${var.project_name}-amplify-role"
+  }
+}
+
+# Attach policies for Amplify to access Lambda
+resource "aws_iam_role_policy" "amplify_lambda" {
+  name = "${var.project_name}-amplify-lambda-policy"
+  role = aws_iam_role.amplify.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "lambda:InvokeFunction"
+        ]
+        Resource = module.lambda.function_arn
+      }
+    ]
+  })
+}
+
+# Outputs
+output "amplify_app_id" {
+  description = "Amplify App ID"
+  value       = aws_amplify_app.frontend.id
+}
+
+output "amplify_default_domain" {
+  description = "Amplify Default Domain"
+  value       = aws_amplify_app.frontend.default_domain
+}
+
+output "amplify_app_url" {
+  description = "Amplify App URL"
+  value       = "https://${var.github_branch_name}.${aws_amplify_app.frontend.default_domain}"
+}

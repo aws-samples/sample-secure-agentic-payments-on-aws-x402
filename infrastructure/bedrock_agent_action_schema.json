@@ -1,0 +1,228 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Autonomous Payment Governor API",
+    "version": "1.0.0",
+    "description": "API for AI agents to autonomously pay for premium API access using the x402 payment protocol"
+  },
+  "paths": {
+    "/execute-payment": {
+      "post": {
+        "summary": "Execute payment for premium API access",
+        "description": "Validates, authorizes, and executes blockchain payments on behalf of AI agents to access premium APIs using the x402 protocol",
+        "operationId": "executePayment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_url",
+                  "max_payment_amount"
+                ],
+                "properties": {
+                  "target_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "The API endpoint requiring payment (must be in the approved allowlist)",
+                    "example": "https://api.example.com/premium/endpoint"
+                  },
+                  "max_payment_amount": {
+                    "type": "number",
+                    "format": "double",
+                    "minimum": 0.01,
+                    "description": "Maximum amount willing to pay in USDC (must be within daily budget limit)",
+                    "example": 5.0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment executed successfully and API response retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "api_response",
+                    "transaction_hash",
+                    "amount_paid"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "description": "Indicates whether the payment and API call were successful",
+                      "example": true
+                    },
+                    "api_response": {
+                      "type": "object",
+                      "description": "The response data from the premium API after successful payment",
+                      "additionalProperties": true
+                    },
+                    "transaction_hash": {
+                      "type": "string",
+                      "pattern": "^0x[a-fA-F0-9]{64}$",
+                      "description": "Blockchain transaction hash proving payment completion",
+                      "example": "0x0000000000000000000000000000000000000000000000000000000000000001"
+                    },
+                    "amount_paid": {
+                      "type": "number",
+                      "format": "double",
+                      "description": "Actual amount paid in USDC",
+                      "example": 2.5
+                    },
+                    "error": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters, URL not in allowlist, budget exceeded)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error",
+                    "error_code",
+                    "error_category"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "description": "Always false for error responses",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable error message",
+                      "example": "URL not in allowlist"
+                    },
+                    "error_code": {
+                      "type": "string",
+                      "description": "Machine-readable error code",
+                      "enum": [
+                        "INVALID_URL",
+                        "URL_NOT_ALLOWED",
+                        "BUDGET_EXCEEDED",
+                        "INVALID_AMOUNT",
+                        "UNAUTHORIZED_AGENT"
+                      ],
+                      "example": "URL_NOT_ALLOWED"
+                    },
+                    "error_category": {
+                      "type": "string",
+                      "description": "Category of error for handling",
+                      "enum": [
+                        "validation",
+                        "infrastructure",
+                        "payment"
+                      ],
+                      "example": "validation"
+                    },
+                    "transaction_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Unique identifier for tracking this request"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "description": "Unix timestamp of the error"
+                    },
+                    "api_response": {
+                      "type": "null"
+                    },
+                    "transaction_hash": {
+                      "type": "null"
+                    },
+                    "amount_paid": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Infrastructure or payment execution error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error",
+                    "error_code",
+                    "error_category"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "description": "Always false for error responses",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable error message",
+                      "example": "Payment execution failed: insufficient wallet balance"
+                    },
+                    "error_code": {
+                      "type": "string",
+                      "description": "Machine-readable error code",
+                      "enum": [
+                        "SECRETS_MANAGER_ERROR",
+                        "DYNAMODB_ERROR",
+                        "RPC_ENDPOINT_ERROR",
+                        "TRANSACTION_TIMEOUT",
+                        "INSUFFICIENT_BALANCE",
+                        "TRANSACTION_REVERTED"
+                      ],
+                      "example": "INSUFFICIENT_BALANCE"
+                    },
+                    "error_category": {
+                      "type": "string",
+                      "description": "Category of error for handling",
+                      "enum": [
+                        "validation",
+                        "infrastructure",
+                        "payment"
+                      ],
+                      "example": "payment"
+                    },
+                    "transaction_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Unique identifier for tracking this request"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "description": "Unix timestamp of the error"
+                    },
+                    "api_response": {
+                      "type": "null"
+                    },
+                    "transaction_hash": {
+                      "type": "null"
+                    },
+                    "amount_paid": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,206 @@
+# Example Terraform Variables for Autonomous Payment Governor
+# Copy this file to terraform.tfvars and customize for your deployment
+
+# ============================================================================
+# REQUIRED VARIABLES
+# ============================================================================
+
+# Email address for CloudWatch alarm notifications
+# This email will receive alerts for budget exhaustion, critical errors, and payment failures
+alarm_email = "ops-team@example.com"
+
+# ============================================================================
+# DEPLOYMENT CONFIGURATION
+# ============================================================================
+
+# AWS region for resource deployment
+# Choose a region close to your Bedrock Agent deployment for lower latency
+aws_region = "us-east-1"
+
+# Environment name (dev, staging, prod)
+# Used for resource naming and tagging
+environment = "dev"
+
+# Project name for resource naming
+# All resources will be prefixed with this name
+project_name = "payment-governor"
+
+# ============================================================================
+# BUDGET CONFIGURATION
+# ============================================================================
+
+# Daily spending limit per agent in USDC
+# Prevents runaway spending from individual agents
+# Recommended: Start with $100 for development, adjust based on usage patterns
+daily_budget_limit = 100.0
+
+# ============================================================================
+# SECURITY CONFIGURATION
+# ============================================================================
+
+# List of authorized Bedrock Agent ARNs
+# Only agents in this list can invoke the Payment Governor
+# Format: arn:aws:bedrock:region:account-id:agent/agent-id
+# Example:
+# allowed_bedrock_agent_arns = [
+#   "arn:aws:bedrock:us-east-1:123456789012:agent/ABCDEFGHIJ",
+#   "arn:aws:bedrock:us-east-1:123456789012:agent/KLMNOPQRST"
+# ]
+allowed_bedrock_agent_arns = []
+
+# List of approved payment destination URL patterns
+# Supports wildcards (e.g., *.example.com) for flexible matching
+# Only URLs matching these patterns will be allowed for payments
+# IMPORTANT: Empty list will reject ALL payment requests
+# Example:
+# allowed_urls = [
+#   "https://api.example.com/*",
+#   "https://*.premium-apis.com/v1/*",
+#   "https://specific-service.com/payment-endpoint"
+# ]
+allowed_urls = []
+
+# ============================================================================
+# NETWORK CONFIGURATION
+# ============================================================================
+
+# L2 Network configuration for blockchain payments
+# Supports Base and Polygon networks with USDC token
+# Default values use mainnet endpoints - update for testnet deployments
+
+network_config = {
+  # Base Network (Ethereum L2)
+  base = {
+    rpc_endpoint = "https://mainnet.base.org"
+    chain_id     = 8453
+    usdc_address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+  }
+
+  # Polygon Network (Ethereum L2)
+  polygon = {
+    rpc_endpoint = "https://polygon-rpc.com"
+    chain_id     = 137
+    usdc_address = "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174"
+  }
+}
+
+# ============================================================================
+# TESTNET CONFIGURATION (OPTIONAL)
+# ============================================================================
+
+# For testnet deployments, uncomment and use these values instead:
+#
+# network_config = {
+#   base = {
+#     rpc_endpoint = "https://goerli.base.org"
+#     chain_id     = 84531
+#     usdc_address = "0x..." # Base Goerli USDC address
+#   }
+#   polygon = {
+#     rpc_endpoint = "https://rpc-mumbai.maticvigil.com"
+#     chain_id     = 80001
+#     usdc_address = "0x..." # Mumbai USDC address
+#   }
+# }
+
+# ============================================================================
+# DEPLOYMENT NOTES
+# ============================================================================
+
+# 1. WALLET SETUP:
+#    After deployment, you must manually populate the wallet secret in AWS Secrets Manager
+#    Secret name: {project_name}-{environment}-wallet-secret
+#    Required fields:
+#      - wallet_private_key: EVM private key (0x...)
+#      - wallet_address: Corresponding public address (0x...)
+#
+#    SECURITY WARNING: Never commit wallet private keys to version control!
+#    Use AWS Secrets Manager console or CLI to set the secret value.
+#
+#    Example AWS CLI command:
+#    aws secretsmanager put-secret-value \
+#      --secret-id payment-governor-dev-wallet-secret \
+#      --secret-string '{"wallet_private_key":"0x...","wallet_address":"0x..."}'
+
+# 2. ALLOWLIST POPULATION:
+#    After deployment, populate the URL allowlist DynamoDB table
+#    Table name: {project_name}-{environment}-allowlist
+#    
+#    Example AWS CLI command:
+#    aws dynamodb put-item \
+#      --table-name payment-governor-dev-allowlist \
+#      --item '{
+#        "url_pattern": {"S": "https://api.example.com/*"},
+#        "added_by": {"S": "admin@example.com"},
+#        "added_at": {"N": "1234567890"},
+#        "description": {"S": "Example API premium endpoints"}
+#      }'
+
+# 3. BEDROCK AGENT INTEGRATION:
+#    After deployment, configure your Bedrock Agent to use the Payment Governor:
+#    - Use the Lambda ARN from terraform outputs
+#    - Import the action schema from: infrastructure/bedrock_agent_action_schema.json
+#    - Add the agent ARN to allowed_bedrock_agent_arns list
+
+# 4. FUNDING THE WALLET:
+#    Ensure the wallet address has sufficient USDC balance on the configured networks
+#    Recommended: Monitor wallet balance and set up alerts for low balance
+
+# 5. MONITORING:
+#    - CloudWatch logs: /aws/lambda/{project_name}-{environment}
+#    - CloudWatch alarms: Budget exhaustion, critical errors, payment failures
+#    - DynamoDB tables: Spend ledger for audit trail
+
+# 6. COST OPTIMIZATION:
+#    - DynamoDB tables use on-demand billing (pay per request)
+#    - Lambda timeout: 30 seconds
+#    - CloudWatch log retention: 90 days
+#    - Spend ledger TTL: 90 days (automatic deletion)
+
+# ============================================================================
+# AMPLIFY FRONTEND HOSTING (OPTIONAL)
+# ============================================================================
+
+# GitHub repository URL for Amplify deployment
+# Format: https://github.com/username/repository
+# Leave empty to skip Amplify deployment
+github_repository_url = ""
+
+# GitHub branch name for Amplify deployment
+# Typically "main" or "master"
+github_branch_name = "main"
+
+# GitHub personal access token for Amplify to access the repository
+# Required scopes: repo, admin:repo_hook
+# SECURITY WARNING: Never commit this token to version control!
+# Create token at: https://github.com/settings/tokens
+github_access_token = ""
+
+# ============================================================================
+# AMPLIFY DEPLOYMENT NOTES
+# ============================================================================
+
+# 1. GITHUB TOKEN SETUP:
+#    - Go to GitHub Settings → Developer settings → Personal access tokens
+#    - Generate new token (classic)
+#    - Select scopes: repo, admin:repo_hook
+#    - Copy the token and add it to github_access_token variable
+#
+# 2. AWS CREDENTIALS FOR AMPLIFY:
+#    After Terraform deployment, add AWS credentials in Amplify Console:
+#    - Go to AWS Amplify Console
+#    - Select your app
+#    - Environment variables → Add:
+#      * AWS_ACCESS_KEY_ID
+#      * AWS_SECRET_ACCESS_KEY
+#    These credentials need permission to invoke the Payment Governor Lambda
+#
+# 3. CUSTOM DOMAIN (OPTIONAL):
+#    - In Amplify Console, go to Domain management
+#    - Add your custom domain
+#    - Follow DNS configuration instructions
+#
+# 4. COST:
+#    - Build minutes: $0.01/min (first 1,000 min/month free)
+#    - Hosting: $0.15/GB served (first 15 GB/month free)
+#    - Typical cost: $0-5/month for demo usage

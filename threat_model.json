@@ -1,0 +1,394 @@
+{
+  "schema": 1,
+  "applicationInfo": {
+    "name": "Autonomous Payment Governor - Threat Model",
+    "description": "Autonomous Payment Governor - An AWS serverless system that enables Amazon Bedrock AI agents to autonomously pay for premium API access using the x402 payment protocol and USDC cryptocurrency on L2 blockchain networks (Base, Polygon). The system enforces governance controls including URL allowlists, daily budget limits per agent, and secure wallet key management via AWS Secrets Manager. It processes real financial transactions on blockchain networks."
+  },
+  "architecture": {
+    "description": "Bedrock Agent → Lambda (Python 3.11) → DynamoDB (3 tables) + Secrets Manager + L2 Blockchain. Frontend: Next.js on Amplify via API Gateway (API key auth). Monitoring: CloudWatch + SNS."
+  },
+  "dataflow": {
+    "description": "Payment requests flow from Bedrock Agent or Frontend → API Gateway (with API key) → Payment Governor Lambda → validates agent ARN, checks URL allowlist, enforces budget → retrieves wallet key from Secrets Manager (JIT) → signs and broadcasts USDC transaction to L2 blockchain via multi-RPC failover → logs audit trail to DynamoDB spend ledger → emits metrics to CloudWatch."
+  },
+  "assumptions": [
+    {
+      "id": "A001",
+      "numericId": 1,
+      "content": "All communication between AWS services uses TLS 1.2+ encryption in transit",
+      "displayOrder": 1,
+      "metadata": [{"key": "category", "value": "Network"}, {"key": "impact", "value": "Reduces risk of man-in-the-middle attacks on internal service communication"}, {"key": "rationale", "value": "AWS services enforce TLS for API calls by default"}]
+    },
+    {
+      "id": "A002",
+      "numericId": 2,
+      "content": "Only authorized Bedrock Agent ARNs can invoke the Payment Governor Lambda",
+      "displayOrder": 2,
+      "metadata": [{"key": "category", "value": "Authentication"}, {"key": "impact", "value": "Limits attack surface to authorized AI agents only"}, {"key": "rationale", "value": "Agent ARN validation is enforced at the Lambda handler level before any payment processing"}]
+    },
+    {
+      "id": "A003",
+      "numericId": 3,
+      "content": "AWS Secrets Manager provides adequate encryption and access control for wallet private keys",
+      "displayOrder": 3,
+      "metadata": [{"key": "category", "value": "AWS Services"}, {"key": "impact", "value": "Wallet key security depends on AWS Secrets Manager and KMS integrity"}, {"key": "rationale", "value": "AWS Secrets Manager uses KMS encryption and IAM-based access control, which is industry standard"}]
+    },
+    {
+      "id": "A004",
+      "numericId": 4,
+      "content": "L2 blockchain RPC endpoints (Base, Polygon) are publicly accessible and may be unreliable",
+      "displayOrder": 4,
+      "metadata": [{"key": "category", "value": "Network"}, {"key": "impact", "value": "Payment execution depends on external RPC endpoint availability and integrity"}, {"key": "rationale", "value": "Public RPC endpoints can be rate-limited, unavailable, or potentially return manipulated data"}]
+    },
+    {
+      "id": "A005",
+      "numericId": 5,
+      "content": "RPC endpoint manipulation risk is mitigated by multi-RPC failover. The system supports comma-separated RPC endpoints per network with automatic failover in EVMPaymentExecutor.",
+      "displayOrder": 5,
+      "metadata": [{"key": "category", "value": "Network"}, {"key": "status", "value": "MITIGATED"}, {"key": "impact", "value": "False transaction confirmations or manipulated gas estimates could lead to financial loss. Risk is bounded by daily budget limits and multi-endpoint failover."}, {"key": "rationale", "value": "Multi-RPC failover implemented in network_config.py and payment_executor.py. Daily budget limit caps maximum exposure."}]
+    },
+    {
+      "id": "A006",
+      "numericId": 6,
+      "content": "API Gateway endpoints are now protected with API key authentication. Both Payment Governor and Weather API require x-api-key header with usage plan throttling and quotas.",
+      "displayOrder": 6,
+      "metadata": [{"key": "category", "value": "Authentication"}, {"key": "status", "value": "MITIGATED"}, {"key": "impact", "value": "External attackers cannot submit requests without a valid API key. Usage plans enforce rate limits (25-50 req/s) and daily quotas (10,000 requests)."}, {"key": "rationale", "value": "Implemented in payment_governor_api.tf and weather_api.tf. API keys with usage plans provide authentication and rate limiting."}]
+    },
+    {
+      "id": "A007",
+      "numericId": 7,
+      "content": "RPC endpoint unavailability is mitigated by multi-RPC failover. The system tries multiple endpoints sequentially until one connects.",
+      "displayOrder": 7,
+      "metadata": [{"key": "category", "value": "Network"}, {"key": "status", "value": "MITIGATED"}, {"key": "impact", "value": "Payment transactions continue if at least one RPC endpoint is available. Budget rollback logic ensures allocated budget is released on failure."}, {"key": "rationale", "value": "Multi-RPC failover implemented in payment_executor.py. Budget rollback in PaymentOrchestrator._rollback_budget(). CloudWatch alarms detect elevated error rates."}]
+    },
+    {
+      "id": "A008",
+      "numericId": 8,
+      "content": "Supply chain attack risk on Python and npm dependencies is mitigated by version pinning and automated scanning. All dependencies pinned to exact versions. Dependabot configured for weekly scanning.",
+      "displayOrder": 8,
+      "metadata": [{"key": "category", "value": "AWS Services"}, {"key": "status", "value": "MITIGATED"}, {"key": "impact", "value": "Version pinning prevents silent upgrades and Dependabot alerts on known vulnerabilities. JIT key retrieval limits exposure window."}, {"key": "rationale", "value": "All Python deps pinned with == in requirements.txt. All npm deps pinned to exact versions. Dependabot configured in .github/dependabot.yml for npm, pip, and terraform."}]
+    }
+  ],
+  "mitigations": [
+    {
+      "id": "be335a6c-aee6-4b39-afea-bd49173e3a1c",
+      "numericId": 1,
+      "status": "mitigationResolved",
+      "content": "API Gateway Authentication: API Gateway endpoints require API keys (api_key_required = true) with usage plans enforcing quota (10,000/day) and throttle (25-50 req/s) limits. Frontend route.ts calls API Gateway with x-api-key header. Request validators added.",
+      "displayOrder": 1,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Medium"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "infrastructure/payment_governor_api.tf, infrastructure/weather_api.tf, frontend/app/api/invoke-payment/route.ts"}]
+    },
+    {
+      "id": "2f2926c6-c8e3-49d6-8be5-0166cacb779a",
+      "numericId": 2,
+      "status": "mitigationResolved",
+      "content": "Dependency Scanning and Pinning: All Python dependencies pinned to exact versions (==). All npm dependencies pinned (no ^). Deprecated aws-sdk v2 removed. Next.js upgraded 14.1.0→15.1.7. Dependabot configured for weekly scanning of npm, pip, terraform.",
+      "displayOrder": 2,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Medium"}, {"key": "effectiveness", "value": "Medium"}, {"key": "implementation", "value": "requirements.txt, requirements-lambda.txt, frontend/package.json, .github/dependabot.yml"}]
+    },
+    {
+      "id": "f494528b-3814-4521-bc71-7ed71e82ffbc",
+      "numericId": 3,
+      "status": "mitigationResolved",
+      "content": "Multi-RPC Endpoint Failover: NetworkConfig supports comma-separated RPC endpoints per network. EVMPaymentExecutor tries each endpoint sequentially until one connects. get_rpc_endpoints() returns all endpoints for a network.",
+      "displayOrder": 3,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Medium"}, {"key": "effectiveness", "value": "Medium"}, {"key": "implementation", "value": "backend/network_config.py, backend/payment_executor.py"}]
+    },
+    {
+      "id": "cf3b5eaf-81f7-4072-987e-c7f15a076b62",
+      "numericId": 4,
+      "status": "mitigationResolved",
+      "content": "DynamoDB Table Access Restrictions: IAM policies split into dynamodb_readonly (allowlist: GetItem/Query/Scan) and dynamodb_readwrite (budget+ledger: full CRUD). DynamoDB Streams on allowlist. PITR enabled. KMS encryption at rest on all tables.",
+      "displayOrder": 4,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "infrastructure/modules/iam/main.tf, infrastructure/modules/dynamodb/main.tf"}]
+    },
+    {
+      "id": "278c2370-b41d-44b8-9883-13cf6fa1a48c",
+      "numericId": 5,
+      "status": "mitigationResolved",
+      "content": "Immutable Audit Trail: AuditLogger writes structured audit records to DynamoDB spend_ledger table. Structured JSON logging to CloudWatch for all events. No DeleteItem permission on Lambda role ensures immutability.",
+      "displayOrder": 5,
+      "metadata": [{"key": "type", "value": "Detective"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "backend/audit_logger.py"}]
+    },
+    {
+      "id": "4d6507ab-6cad-4812-a26c-55d85bf2b739",
+      "numericId": 6,
+      "status": "mitigationResolved",
+      "content": "URL Allowlist Validation: AllowlistValidator queries DynamoDB allowlist table, uses fnmatch wildcard matching. Empty allowlist rejects all URLs (fail-closed). 5-minute cache. Lambda has read-only access to allowlist table.",
+      "displayOrder": 6,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "backend/allowlist_validator.py"}]
+    },
+    {
+      "id": "bbe95237-9abe-4dad-a241-56a602d77a0f",
+      "numericId": 7,
+      "status": "mitigationResolved",
+      "content": "CloudWatch Monitoring and Alarms: MetricsEmitter publishes 8 custom metrics. Terraform deploys alarms for budget exhaustion, Secrets Manager errors, DynamoDB errors, payment failure rate. SNS (KMS-encrypted) sends alerts. 365-day log retention. CloudWatch logs encrypted with KMS.",
+      "displayOrder": 7,
+      "metadata": [{"key": "type", "value": "Detective"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "Medium"}, {"key": "implementation", "value": "backend/metrics_emitter.py, infrastructure/modules/cloudwatch/main.tf"}]
+    },
+    {
+      "id": "9bd1d718-d62b-4100-a4bb-1dedd5d7ecf2",
+      "numericId": 8,
+      "status": "mitigationResolved",
+      "content": "IAM Least-Privilege Policies: Lambda role has 7 separate policies — dynamodb_readonly, dynamodb_readwrite, secrets_access, cloudwatch_logs, cloudwatch_metrics, kms_access. No wildcard resource permissions except metrics (with namespace condition).",
+      "displayOrder": 8,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "infrastructure/modules/iam/main.tf"}]
+    },
+    {
+      "id": "434392e4-7a35-4eca-8117-55932e9e72e8",
+      "numericId": 9,
+      "status": "mitigationResolved",
+      "content": "Atomic Budget Enforcement: BudgetManager uses DynamoDB conditional update with atomic ADD operation. Date-based partition key for automatic daily reset. release_budget() atomically decrements on payment failure.",
+      "displayOrder": 9,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "backend/budget_manager.py"}]
+    },
+    {
+      "id": "eb012285-93d7-46a6-9735-41564f01baed",
+      "numericId": 10,
+      "status": "mitigationResolved",
+      "content": "Agent ARN Authorization: AgentAuthorizer loads AUTHORIZED_AGENT_ARNS from Lambda env var (comma-separated). Validates ARN format with regex. Rejects unauthorized agents. Logs unauthorized attempts.",
+      "displayOrder": 10,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "backend/agent_authorizer.py"}]
+    },
+    {
+      "id": "db971c0d-0bef-429e-8516-fc7c49b6b2b4",
+      "numericId": 11,
+      "status": "mitigationResolved",
+      "content": "Blockchain Nonce Management: EVMPaymentExecutor retrieves nonce via web3.eth.get_transaction_count(). NonceManager provides additional tracking with DynamoDB-backed duplicate detection.",
+      "displayOrder": 11,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "backend/payment_executor.py, backend/nonce_manager.py"}]
+    },
+    {
+      "id": "153f1d92-22c2-43e8-a763-1f31e2cefe6c",
+      "numericId": 12,
+      "status": "mitigationResolved",
+      "content": "Just-in-Time Key Retrieval: SecretsManager.get_wallet_key() calls get_secret_value() on each invocation — no caching. IAM scoped to specific secret ARN. Secret encrypted with customer-managed KMS key. Optional rotation Lambda configured.",
+      "displayOrder": 12,
+      "metadata": [{"key": "type", "value": "Preventive"}, {"key": "cost", "value": "Low"}, {"key": "effectiveness", "value": "High"}, {"key": "implementation", "value": "backend/secrets_manager.py"}]
+    }
+  ],
+  "assumptionLinks": [],
+  "mitigationLinks": [
+    {"linkedId": "b41ea494-d55e-42c2-8119-e470c0f03d23", "mitigationId": "4d6507ab-6cad-4812-a26c-55d85bf2b739"},
+    {"linkedId": "b41ea494-d55e-42c2-8119-e470c0f03d23", "mitigationId": "eb012285-93d7-46a6-9735-41564f01baed"},
+    {"linkedId": "f2d50145-0ad6-4e5f-857a-488a043033ac", "mitigationId": "153f1d92-22c2-43e8-a763-1f31e2cefe6c"},
+    {"linkedId": "905a9ec2-9706-40c5-8807-490d137e3fad", "mitigationId": "434392e4-7a35-4eca-8117-55932e9e72e8"},
+    {"linkedId": "905a9ec2-9706-40c5-8807-490d137e3fad", "mitigationId": "bbe95237-9abe-4dad-a241-56a602d77a0f"},
+    {"linkedId": "fd2074cb-b425-48c2-bc1b-c7626c8ea40b", "mitigationId": "4d6507ab-6cad-4812-a26c-55d85bf2b739"},
+    {"linkedId": "fd2074cb-b425-48c2-bc1b-c7626c8ea40b", "mitigationId": "cf3b5eaf-81f7-4072-987e-c7f15a076b62"},
+    {"linkedId": "fd2074cb-b425-48c2-bc1b-c7626c8ea40b", "mitigationId": "9bd1d718-d62b-4100-a4bb-1dedd5d7ecf2"},
+    {"linkedId": "b4c2228d-b1de-464a-b186-58f958caa458", "mitigationId": "434392e4-7a35-4eca-8117-55932e9e72e8"},
+    {"linkedId": "b4c2228d-b1de-464a-b186-58f958caa458", "mitigationId": "cf3b5eaf-81f7-4072-987e-c7f15a076b62"},
+    {"linkedId": "b4c2228d-b1de-464a-b186-58f958caa458", "mitigationId": "9bd1d718-d62b-4100-a4bb-1dedd5d7ecf2"},
+    {"linkedId": "61cfda29-65e3-4c89-9f37-801ce9661e57", "mitigationId": "f494528b-3814-4521-bc71-7ed71e82ffbc"},
+    {"linkedId": "110f6975-90b1-4c68-9853-69f34076cb32", "mitigationId": "eb012285-93d7-46a6-9735-41564f01baed"},
+    {"linkedId": "110f6975-90b1-4c68-9853-69f34076cb32", "mitigationId": "be335a6c-aee6-4b39-afea-bd49173e3a1c"},
+    {"linkedId": "5ea29a3e-6287-4214-93a4-5b001cb85f73", "mitigationId": "278c2370-b41d-44b8-9883-13cf6fa1a48c"},
+    {"linkedId": "43870c53-ae23-4ec8-bec5-ee61a02fe7d0", "mitigationId": "eb012285-93d7-46a6-9735-41564f01baed"},
+    {"linkedId": "43870c53-ae23-4ec8-bec5-ee61a02fe7d0", "mitigationId": "9bd1d718-d62b-4100-a4bb-1dedd5d7ecf2"},
+    {"linkedId": "ea269b0f-cadb-4559-8555-03f3183a5340", "mitigationId": "f494528b-3814-4521-bc71-7ed71e82ffbc"},
+    {"linkedId": "ea269b0f-cadb-4559-8555-03f3183a5340", "mitigationId": "bbe95237-9abe-4dad-a241-56a602d77a0f"},
+    {"linkedId": "6b382b18-7a52-4c08-a05c-4841feb23ea0", "mitigationId": "153f1d92-22c2-43e8-a763-1f31e2cefe6c"},
+    {"linkedId": "6b382b18-7a52-4c08-a05c-4841feb23ea0", "mitigationId": "2f2926c6-c8e3-49d6-8be5-0166cacb779a"},
+    {"linkedId": "538afc95-30ab-4fd0-bbb1-b5ee5e9fbf79", "mitigationId": "278c2370-b41d-44b8-9883-13cf6fa1a48c"},
+    {"linkedId": "538afc95-30ab-4fd0-bbb1-b5ee5e9fbf79", "mitigationId": "cf3b5eaf-81f7-4072-987e-c7f15a076b62"},
+    {"linkedId": "538afc95-30ab-4fd0-bbb1-b5ee5e9fbf79", "mitigationId": "9bd1d718-d62b-4100-a4bb-1dedd5d7ecf2"},
+    {"linkedId": "bd28c2ad-ecef-4c87-b617-62c66ba6e50e", "mitigationId": "db971c0d-0bef-429e-8516-fc7c49b6b2b4"}
+  ],
+  "threats": [
+    {
+      "id": "b41ea494-d55e-42c2-8119-e470c0f03d23",
+      "numericId": 1,
+      "threatSource": "Prompt Injection Attacker",
+      "prerequisites": "with access to the Bedrock Agent's prompt interface",
+      "threatAction": "inject malicious instructions into the agent's prompt to trick it into submitting payment requests to attacker-controlled URLs or addresses",
+      "threatImpact": "unauthorized payments to attacker-controlled recipients, financial loss up to daily budget limit",
+      "impactedGoal": [],
+      "impactedAssets": ["A010"],
+      "statement": "A Prompt Injection Attacker with access to the Bedrock Agent's prompt interface can inject malicious instructions into the agent's prompt to trick it into submitting payment requests to attacker-controlled URLs or addresses, which leads to unauthorized payments to attacker-controlled recipients, financial loss up to daily budget limit",
+      "displayOrder": 1,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Spoofing", "prompt-injection", "AI-agent"],
+      "metadata": []
+    },
+    {
+      "id": "f2d50145-0ad6-4e5f-857a-488a043033ac",
+      "numericId": 2,
+      "threatSource": "Key Exfiltration Attacker",
+      "prerequisites": "with access to Lambda execution environment, CloudWatch logs, or Secrets Manager API",
+      "threatAction": "extract the wallet private key from Lambda memory, log injection, compromised dependency, or Secrets Manager compromise",
+      "threatImpact": "complete loss of all wallet funds across all networks, attacker gains permanent signing authority",
+      "impactedGoal": [],
+      "impactedAssets": ["A008"],
+      "statement": "A Key Exfiltration Attacker with access to Lambda execution environment, CloudWatch logs, or Secrets Manager API can extract the wallet private key from Lambda memory, log injection, compromised dependency, or Secrets Manager compromise, which leads to complete loss of all wallet funds across all networks, attacker gains permanent signing authority",
+      "displayOrder": 2,
+      "status": "threatResolved",
+      "tags": ["STRIDE-InfoDisclosure", "key-exfiltration", "secrets"],
+      "metadata": []
+    },
+    {
+      "id": "905a9ec2-9706-40c5-8807-490d137e3fad",
+      "numericId": 3,
+      "threatSource": "Budget Drain Attacker",
+      "prerequisites": "with ability to trigger the Bedrock Agent repeatedly via legitimate-looking requests",
+      "threatAction": "manipulate the AI agent into making many small legitimate payments to approved URLs, exhausting the daily budget and draining wallet funds over time",
+      "threatImpact": "wallet funds drained through legitimate-looking transactions, budget exhaustion prevents legitimate payments",
+      "impactedGoal": [],
+      "impactedAssets": ["A009", "A014"],
+      "statement": "A Budget Drain Attacker with ability to trigger the Bedrock Agent repeatedly via legitimate-looking requests can manipulate the AI agent into making many small legitimate payments to approved URLs, exhausting the daily budget and draining wallet funds over time, which leads to wallet funds drained through legitimate-looking transactions, budget exhaustion prevents legitimate payments",
+      "displayOrder": 3,
+      "status": "threatResolved",
+      "tags": ["STRIDE-DoS", "budget-drain", "financial"],
+      "metadata": []
+    },
+    {
+      "id": "fd2074cb-b425-48c2-bc1b-c7626c8ea40b",
+      "numericId": 4,
+      "threatSource": "Malicious Insider",
+      "prerequisites": "with DynamoDB write access to the allowlist table",
+      "threatAction": "add malicious URL patterns to the DynamoDB allowlist table, enabling payments to attacker-controlled endpoints",
+      "threatImpact": "payments redirected to attacker-controlled URLs, bypassing the primary prompt injection defense",
+      "impactedGoal": [],
+      "impactedAssets": ["A012"],
+      "statement": "A Malicious Insider with DynamoDB write access to the allowlist table can add malicious URL patterns to the DynamoDB allowlist table, enabling payments to attacker-controlled endpoints, which leads to payments redirected to attacker-controlled URLs, bypassing the primary prompt injection defense",
+      "displayOrder": 4,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Tampering", "allowlist-poisoning"],
+      "metadata": []
+    },
+    {
+      "id": "b4c2228d-b1de-464a-b186-58f958caa458",
+      "numericId": 5,
+      "threatSource": "Malicious Insider",
+      "prerequisites": "with DynamoDB write access or ability to exploit race conditions in budget management",
+      "threatAction": "manipulate budget counters in DynamoDB to reset or reduce spent amounts, bypassing daily spending limits",
+      "threatImpact": "unlimited spending beyond configured daily limits, complete budget control bypass",
+      "impactedGoal": [],
+      "impactedAssets": ["A014"],
+      "statement": "A Malicious Insider with DynamoDB write access or ability to exploit race conditions in budget management can manipulate budget counters in DynamoDB to reset or reduce spent amounts, bypassing daily spending limits, which leads to unlimited spending beyond configured daily limits, complete budget control bypass",
+      "displayOrder": 5,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Tampering", "budget-bypass", "race-condition"],
+      "metadata": []
+    },
+    {
+      "id": "61cfda29-65e3-4c89-9f37-801ce9661e57",
+      "numericId": 6,
+      "threatSource": "RPC Endpoint Attacker",
+      "prerequisites": "with ability to intercept or manipulate RPC endpoint responses (DNS hijacking, BGP hijacking, compromised RPC provider)",
+      "threatAction": "compromise or impersonate the public RPC endpoint to return false transaction confirmations or manipulate gas estimates",
+      "threatImpact": "false payment confirmations, inflated gas costs draining ETH balance, or transaction data manipulation",
+      "impactedGoal": [],
+      "impactedAssets": ["A009"],
+      "statement": "A RPC Endpoint Attacker with ability to intercept or manipulate RPC endpoint responses (DNS hijacking, BGP hijacking, compromised RPC provider) can compromise or impersonate the public RPC endpoint to return false transaction confirmations or manipulate gas estimates, which leads to false payment confirmations, inflated gas costs draining ETH balance, or transaction data manipulation",
+      "displayOrder": 6,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Tampering", "RPC-manipulation", "blockchain"],
+      "metadata": []
+    },
+    {
+      "id": "110f6975-90b1-4c68-9853-69f34076cb32",
+      "numericId": 7,
+      "threatSource": "External Attacker",
+      "prerequisites": "with internet access to the public API Gateway endpoint",
+      "threatAction": "submit forged payment requests directly to the API Gateway endpoint, bypassing the frontend and impersonating any agent_id",
+      "threatImpact": "unauthorized payment execution if agent_id validation is weak, potential financial loss",
+      "impactedGoal": [],
+      "impactedAssets": ["A010"],
+      "statement": "A External Attacker with internet access to the public API Gateway endpoint can submit forged payment requests directly to the API Gateway endpoint, bypassing the frontend and impersonating any agent_id, which leads to unauthorized payment execution if agent_id validation is weak, potential financial loss",
+      "displayOrder": 7,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Spoofing", "unauthenticated-API", "frontend"],
+      "metadata": []
+    },
+    {
+      "id": "5ea29a3e-6287-4214-93a4-5b001cb85f73",
+      "numericId": 8,
+      "threatSource": "Malicious Insider",
+      "prerequisites": "with ability to invoke the Payment Governor Lambda",
+      "threatAction": "deny having initiated a payment transaction, claiming the agent acted autonomously without authorization",
+      "threatImpact": "inability to attribute payment actions to specific users or agents, compliance and accountability gaps",
+      "impactedGoal": [],
+      "impactedAssets": ["A011"],
+      "statement": "A Malicious Insider with ability to invoke the Payment Governor Lambda can deny having initiated a payment transaction, claiming the agent acted autonomously without authorization, which leads to inability to attribute payment actions to specific users or agents, compliance and accountability gaps",
+      "displayOrder": 8,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Repudiation", "audit-trail"],
+      "metadata": []
+    },
+    {
+      "id": "43870c53-ae23-4ec8-bec5-ee61a02fe7d0",
+      "numericId": 9,
+      "threatSource": "Malicious Insider",
+      "prerequisites": "with access to Lambda environment variables or Terraform configuration",
+      "threatAction": "modify the AUTHORIZED_AGENT_ARNS environment variable to add unauthorized agent ARNs, granting payment privileges to rogue agents",
+      "threatImpact": "unauthorized agents gain ability to execute payments, bypassing agent authorization controls",
+      "impactedGoal": [],
+      "impactedAssets": ["A013"],
+      "statement": "A Malicious Insider with access to Lambda environment variables or Terraform configuration can modify the AUTHORIZED_AGENT_ARNS environment variable to add unauthorized agent ARNs, granting payment privileges to rogue agents, which leads to unauthorized agents gain ability to execute payments, bypassing agent authorization controls",
+      "displayOrder": 9,
+      "status": "threatResolved",
+      "tags": ["STRIDE-EoP", "agent-authorization", "config-tampering"],
+      "metadata": []
+    },
+    {
+      "id": "ea269b0f-cadb-4559-8555-03f3183a5340",
+      "numericId": 10,
+      "threatSource": "External Attacker",
+      "prerequisites": "with ability to cause network congestion or RPC endpoint unavailability",
+      "threatAction": "cause RPC endpoint unavailability through DDoS or provider outage, preventing payment execution",
+      "threatImpact": "payment transactions fail, budget allocated but not spent (rollback), service degradation for legitimate users",
+      "impactedGoal": [],
+      "impactedAssets": ["A009"],
+      "statement": "A External Attacker with ability to cause network congestion or RPC endpoint unavailability can cause RPC endpoint unavailability through DDoS or provider outage, preventing payment execution, which leads to payment transactions fail, budget allocated but not spent (rollback), service degradation for legitimate users",
+      "displayOrder": 10,
+      "status": "threatResolved",
+      "tags": ["STRIDE-DoS", "RPC-unavailability", "blockchain"],
+      "metadata": []
+    },
+    {
+      "id": "6b382b18-7a52-4c08-a05c-4841feb23ea0",
+      "numericId": 11,
+      "threatSource": "External Attacker",
+      "prerequisites": "with ability to introduce malicious code into Lambda dependencies (supply chain attack)",
+      "threatAction": "compromise a Python dependency (web3, eth-account) to exfiltrate the wallet private key during transaction signing",
+      "threatImpact": "wallet private key exfiltrated to attacker, complete loss of all wallet funds",
+      "impactedGoal": [],
+      "impactedAssets": ["A008"],
+      "statement": "A External Attacker with ability to introduce malicious code into Lambda dependencies (supply chain attack) can compromise a Python dependency (web3, eth-account) to exfiltrate the wallet private key during transaction signing, which leads to wallet private key exfiltrated to attacker, complete loss of all wallet funds",
+      "displayOrder": 11,
+      "status": "threatResolved",
+      "tags": ["STRIDE-InfoDisclosure", "supply-chain", "dependency"],
+      "metadata": []
+    },
+    {
+      "id": "538afc95-30ab-4fd0-bbb1-b5ee5e9fbf79",
+      "numericId": 12,
+      "threatSource": "Malicious Insider",
+      "prerequisites": "with DynamoDB write access to the ledger table",
+      "threatAction": "modify or delete audit trail records in the DynamoDB spend ledger to cover tracks of unauthorized transactions",
+      "threatImpact": "loss of audit trail integrity, inability to detect or investigate unauthorized payments",
+      "impactedGoal": [],
+      "impactedAssets": ["A011"],
+      "statement": "A Malicious Insider with DynamoDB write access to the ledger table can modify or delete audit trail records in the DynamoDB spend ledger to cover tracks of unauthorized transactions, which leads to loss of audit trail integrity, inability to detect or investigate unauthorized payments",
+      "displayOrder": 12,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Tampering", "audit-tampering"],
+      "metadata": []
+    },
+    {
+      "id": "bd28c2ad-ecef-4c87-b617-62c66ba6e50e",
+      "numericId": 13,
+      "threatSource": "External Attacker",
+      "prerequisites": "with ability to resubmit a previously captured payment proof",
+      "threatAction": "capture and replay a valid payment proof to access the paid API multiple times without additional payment",
+      "threatImpact": "API provider loses revenue, payment proof used beyond intended scope",
+      "impactedGoal": [],
+      "impactedAssets": ["A009"],
+      "statement": "A External Attacker with ability to resubmit a previously captured payment proof can capture and replay a valid payment proof to access the paid API multiple times without additional payment, which leads to API provider loses revenue, payment proof used beyond intended scope",
+      "displayOrder": 13,
+      "status": "threatResolved",
+      "tags": ["STRIDE-Tampering", "replay-attack", "nonce"],
+      "metadata": []
+    }
+  ]
+}

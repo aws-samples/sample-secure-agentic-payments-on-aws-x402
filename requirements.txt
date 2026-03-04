@@ -1,0 +1,14 @@
+# AWS SDK
+boto3==1.36.7
+
+# Ethereum libraries
+eth-account==0.13.5
+web3==7.6.0
+
+# Testing libraries
+hypothesis==6.122.3
+pytest==8.3.4
+moto==5.0.27
+
+# Utilities
+python-dotenv==1.0.1
