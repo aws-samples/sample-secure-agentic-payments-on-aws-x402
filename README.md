@@ -1,13 +1,152 @@
+![Built on AWS](https://img.shields.io/badge/Built%20on-AWS-orange)
+![Architecture](https://img.shields.io/badge/Pattern-Agentic%20Payments-blue)
+![License](https://img.shields.io/badge/license-MIT--0-green)
+
 # Secure Agentic Payments on AWS with x402
 
-A reference implementation for governed autonomous payments on AWS. This system enables AI agents to pay for premium API access using the [x402 payment protocol](https://x402.org), while enforcing internal governance controls — budget caps, resource allowlists, rate limits, and secure key management — before any transaction executes.
+Reference architecture for governed autonomous payments on AWS. This system enables AI agents to pay for premium API access using the [x402 payment protocol](https://x402.org), while enforcing internal governance controls — budget caps, resource allowlists, rate limits, and secure key management — before any transaction executes.
 
 This repository accompanies the blog post: **"When AI Agents Need a Credit Card: Building Governance on AWS"**.
 
 > The payment industry is building the external trust layer. This project demonstrates the internal governance layer — Layer 2 in the four-layer agentic payments architecture — using AWS services.
 
+## Architecture Overview
+
+```
++------------------------+
+|        AI Agent        |
+|    Amazon Bedrock      |
++-----------+------------+
+            |
+            | Propose Payment
+            v
++------------------------+
+|    Spend Governor      |
+|     AWS Lambda         |
++-----------+------------+
+            |
+            | Policy Checks
+            | - Budget limits
+            | - URL allowlist
+            | - Agent authorization
+            | - Rate limits
+            v
++------------------------+
+| Payment Adapter Layer  |
+| Stripe / Adyen / x402  |
++-----------+------------+
+            |
+            v
++----------------------------+
+| Settlement Network         |
+| Visa / Mastercard /        |
+| Stablecoins / Blockchain   |
++----------------------------+
+```
+
+The architecture separates agent decision-making from payment execution. The AI agent proposes spending decisions, while the Spend Governor enforces policy controls before executing any payment. The payment adapter layer makes the governance rail-agnostic — the same policy engine works whether settling via tokenized cards or stablecoins.
+
+## How It Works (60-second overview)
+
+1️⃣ Agent discovers a paid API
+```
+HTTP 402 Payment Required
+Cost: €0.07
+```
+
+2️⃣ Agent proposes spending decision
+```
+"This dataset improves my answer. Request payment approval."
+```
+
+3️⃣ Spend Governor evaluates policy
+```
+✔ Budget available
+✔ Resource allowed
+✔ Rate limits respected
+```
+
+4️⃣ Payment executed through provider
+```
+Stripe / Adyen / x402 settlement
+```
+
+5️⃣ Agent retries request
+```
+API call succeeds → Agent delivers answer
+```
+
+This architecture ensures that AI agents never directly control payment credentials. They propose spending decisions which are evaluated by infrastructure policies before execution.
+
+## Security Model
+
+This architecture enforces three key principles:
+
+1. **Agents never hold payment credentials.**
+   Credentials are stored securely in AWS Secrets Manager with KMS encryption. The agent cannot access keys directly — only the Spend Governor retrieves them just-in-time during payment execution.
+
+2. **Spending decisions pass through governance.**
+   The Spend Governor enforces budget limits, resource allowlists, agent authorization, and rate limits before any payment executes. These controls are atomic and cannot be bypassed.
+
+3. **All transactions are auditable.**
+   Every payment attempt — successful or failed — is logged to an immutable audit trail in DynamoDB with 90-day TTL. CloudWatch metrics and alarms provide real-time operational visibility.
+
+**The core invariant**: The agent does not hold a wallet. The agent does not sign transactions. It proposes spend. Internal governance enforces policy.
+
+## Supported Payment Rails
+
+The governance architecture is payment-rail agnostic. The Spend Governor enforces policy identically regardless of how the payment settles.
+
+| Rail | Adapter | Status |
+|------|---------|--------|
+| EVM stablecoins (USDC) | `CryptoAdapter` | Implemented (demo) |
+| Tokenized cards via Stripe | `StripeAdapter` | Reference implementation |
+| Tokenized cards via Adyen | `AdyenAdapter` | Planned |
+| Emerging agent protocols | Extensible | Via `PaymentAdapter` interface |
+
+The reference implementation demonstrates crypto settlement for simplicity, but the same architecture can execute payments through traditional rails such as tokenized credit cards.
+
+In practice, many early agentic payment implementations will likely use virtual cards issued through payment providers such as Stripe or Adyen, while newer rails like stablecoins may appear later for machine-to-machine micro-transactions.
+
+### Payment Adapter Interface
+
+```python
+class PaymentAdapter(ABC):
+    @abstractmethod
+    def pay(self, amount, recipient, currency, metadata) -> PaymentResult:
+        """Execute a payment through this adapter."""
+
+    @abstractmethod
+    def verify(self, transaction_id) -> PaymentResult:
+        """Verify a previously executed payment."""
+```
+
+Adapters live in `backend/`:
+- `payment_adapter.py` — Abstract interface
+- `crypto_adapter.py` — EVM USDC transfers (current demo)
+- `stripe_adapter.py` — Stripe PaymentIntent integration
+
+## Context: The Four-Layer Architecture
+
+As described in the accompanying blog post, secure agentic payments require four layers working together:
+
+| Layer | Responsibility | Who Builds It |
+|-------|---------------|---------------|
+| **Layer 1: Protocol** | Signal cost (x402 V2, AP2, Agent Pay) — "What does this resource cost?" | Protocol standards bodies |
+| **Layer 2: Internal Governance** | Enforce spend policy — "Should this agent be allowed to spend?" | **You, on AWS (this project)** |
+| **Layer 3: Settlement** | Execute payment (Stripe, Adyen, stablecoins) — "How do we pay?" | Payment service providers |
+| **Layer 4: Network** | Final authorization (Visa, Mastercard, blockchain) — "Is this settled?" | Payment networks |
+
+Layers 1, 3, and 4 solve trust between the agent and the external world. Layer 2 solves trust between the agent and your organization. This reference implementation focuses on Layer 2.
+
+Much of the industry is focusing on Layers 1, 3, and 4. This architecture focuses on Layer 2: governance.
+
 ## Table of Contents
 
+- [Architecture Overview](#architecture-overview)
+- [How It Works](#how-it-works-60-second-overview)
+- [Security Model](#security-model)
+- [Supported Payment Rails](#supported-payment-rails)
 - [Context: The Four-Layer Architecture](#context-the-four-layer-architecture)
 - [System Architecture](#system-architecture)
 - [Project Structure](#project-structure)
@@ -24,26 +163,12 @@ This repository accompanies the blog post: **"When AI Agents Need a Credit Card:
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
 - [Built with Kiro](#built-with-kiro)
+- [Disclaimer](#disclaimer)
 - [License](#license)
-
-## Context: The Four-Layer Architecture
-
-As described in the accompanying blog post, secure agentic payments require four layers working together:
-
-| Layer | Responsibility | Who Builds It |
-|-------|---------------|---------------|
-| **Layer 1: Protocol** | Signal cost (x402 V2, AP2, Agent Pay) — "What does this resource cost?" | Protocol standards bodies |
-| **Layer 2: Internal Governance** | Enforce spend policy — "Should this agent be allowed to spend?" | **You, on AWS (this project)** |
-| **Layer 3: Settlement** | Execute payment (Stripe, Adyen, stablecoins) — "How do we pay?" | Payment service providers |
-| **Layer 4: Network** | Final authorization (Visa, Mastercard, blockchain) — "Is this settled?" | Payment networks |
-
-Layers 1, 3, and 4 solve trust between the agent and the external world. Layer 2 solves trust between the agent and your organization. This reference implementation focuses on Layer 2.
-
-**The core invariant**: The agent does not hold a wallet. The agent does not sign transactions. It proposes spend. Internal governance enforces policy.
 
 ## System Architecture
 
-### High-Level Overview
+### Detailed Component View
 
 ```
 ┌─────────────────┐
@@ -61,23 +186,23 @@ Layers 1, 3, and 4 solve trust between the agent and the external world. Layer 2
 │  └──────────────┘  └──────────────┘  └──────────────┘      │
 │                                                              │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │   Payment    │  │    Audit     │  │   Metrics    │      │
-│  │  Executor    │  │   Logger     │  │   Emitter    │      │
+│  │  Payment     │  │    Audit     │  │   Metrics    │      │
+│  │  Adapter     │  │   Logger     │  │   Emitter    │      │
 │  └──────────────┘  └──────────────┘  └──────────────┘      │
 └────────┬────────────────────┬────────────────────┬──────────┘
          │                    │                    │
          ▼                    ▼                    ▼
 ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐
-│   DynamoDB      │  │  Blockchain     │  │   CloudWatch    │
-│   - Allowlist   │  │  (Ethereum      │  │   - Logs        │
-│   - Budgets     │  │   Sepolia /     │  │   - Metrics     │
-│   - Ledger      │  │   Base/Polygon) │  │   - Alarms      │
+│   DynamoDB      │  │  Settlement     │  │   CloudWatch    │
+│   - Allowlist   │  │  Network        │  │   - Logs        │
+│   - Budgets     │  │  (Card / EVM /  │  │   - Metrics     │
+│   - Ledger      │  │   Stablecoin)   │  │   - Alarms      │
 └─────────────────┘  └─────────────────┘  └─────────────────┘
 ```
 
 ### Spend Governor Workflow
 
-The Spend Governor implements a five-phase governance process, matching the blog architecture:
+The Spend Governor implements a five-phase governance process:
 
 1. **Request** — The agent identifies a need and proposes a payment (e.g., €0.07 for a premium API).
 2. **Governance** — The Spend Governor executes policy checks atomically:
@@ -86,7 +211,7 @@ The Spend Governor implements a five-phase governance process, matching the blog
    - Agent authorization (ARN validation)
    - Rate limit enforcement
    - Credential retrieval from AWS Secrets Manager (just-in-time)
-3. **Settlement** — If all checks pass, the Governor signs and broadcasts a USDC transaction to the blockchain network.
+3. **Settlement** — If all checks pass, the Governor delegates to the configured Payment Adapter.
 4. **Confirmation** — The system waits for transaction confirmation and records the audit trail.
 5. **Resource Delivery** — Payment proof is returned, enabling access to the paid resource.
 
@@ -98,9 +223,12 @@ The Spend Governor implements a five-phase governance process, matching the blog
 |-----------|------|---------|
 | Lambda Handler | `backend/lambda_handler.py` | Entry point, request routing |
 | Payment Orchestrator | `backend/payment_orchestrator.py` | Coordinates the full payment workflow |
+| Payment Adapter | `backend/payment_adapter.py` | Abstract payment rail interface |
+| Crypto Adapter | `backend/crypto_adapter.py` | EVM USDC payment adapter |
+| Stripe Adapter | `backend/stripe_adapter.py` | Stripe card payment adapter |
 | Allowlist Validator | `backend/allowlist_validator.py` | URL pattern matching (supports wildcards) |
 | Budget Manager | `backend/budget_manager.py` | Atomic daily budget enforcement via DynamoDB |
-| Secrets Manager | `backend/secrets_manager.py` | Just-in-time wallet key retrieval |
+| Secrets Manager | `backend/secrets_manager.py` | Just-in-time credential retrieval |
 | Payment Executor | `backend/payment_executor.py` | EVM transaction signing and broadcast |
 | Audit Logger | `backend/audit_logger.py` | Immutable audit trail in DynamoDB |
 | Agent Authorizer | `backend/agent_authorizer.py` | Bedrock Agent ARN validation |
@@ -115,9 +243,12 @@ The Spend Governor implements a five-phase governance process, matching the blog
 ├── backend/                          # Python Lambda function code (Spend Governor)
 │   ├── lambda_handler.py            # Main Lambda entry point
 │   ├── payment_orchestrator.py      # Payment workflow coordinator
+│   ├── payment_adapter.py           # Abstract payment rail interface
+│   ├── crypto_adapter.py            # EVM USDC payment adapter
+│   ├── stripe_adapter.py            # Stripe card payment adapter
 │   ├── allowlist_validator.py       # URL allowlist validation
 │   ├── budget_manager.py            # Budget enforcement (DynamoDB atomic ops)
-│   ├── secrets_manager.py           # Wallet key retrieval (Secrets Manager)
+│   ├── secrets_manager.py           # Credential retrieval (Secrets Manager)
 │   ├── payment_executor.py          # Blockchain payment execution
 │   ├── audit_logger.py              # Audit trail logging
 │   ├── agent_authorizer.py          # Agent authorization
@@ -710,7 +841,7 @@ terraform init && terraform plan && terraform apply
 SECRET_NAME=$(terraform output -raw wallet_secret_name)
 aws secretsmanager put-secret-value \
   --secret-id $SECRET_NAME \
-  --secret-string '{"wallet_private_key":"0x...","wallet_address":"0x7ec0A72Cd385063408f05f45539AA940722097Dd"}'
+  --secret-string '{"wallet_private_key":"0x...","wallet_address":"0x..."}'
 ```
 
 Fund the wallet with Sepolia ETH and USDC using the faucet links in [Prerequisites](#demo-wallet-addresses-ethereum-sepolia-testnet).
@@ -1003,6 +1134,17 @@ aws logs tail $LOG_GROUP --follow
 ## Built with Kiro
 
 This project was developed using [Kiro](https://kiro.dev), an AI-powered IDE. The entire codebase — backend Lambda functions, frontend Next.js app, Terraform infrastructure, tests, and this README — was built through Kiro's vibe coding mode (interactive chat-based development) without formal specs. Kiro's steering rules guided development conventions for Python, Node.js/TypeScript, Terraform, and security best practices throughout the process.
+
+## Disclaimer
+
+This repository demonstrates architectural patterns for governed agentic payments. It is not intended for production payment processing. Production deployments must comply with:
+
+- PCI DSS requirements
+- Payment network regulations
+- Strong Customer Authentication (PSD2)
+- Regional financial services regulations
+
+The sample implementation uses testnet tokens with no real monetary value. Always consult with compliance and security teams before deploying payment infrastructure to production.
 
 ## License
 
