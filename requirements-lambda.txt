@@ -4,7 +4,7 @@ boto3==1.36.7
 # Ethereum libraries
 eth-account==0.13.5
 eth-typing==4.4.0
-web3==7.6.0
+web3==7.15.0
 
 # Utilities
 python-dotenv==1.0.1

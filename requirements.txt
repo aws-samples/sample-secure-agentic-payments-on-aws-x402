@@ -3,7 +3,7 @@ boto3==1.36.7
 
 # Ethereum libraries
 eth-account==0.13.5
-web3==7.6.0
+web3==7.15.0
 
 # Testing libraries
 hypothesis==6.122.3
