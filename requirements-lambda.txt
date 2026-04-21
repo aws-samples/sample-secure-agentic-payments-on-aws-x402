@@ -7,4 +7,4 @@ eth-typing==4.4.0
 web3==7.6.0
 
 # Utilities
-python-dotenv==1.0.1
+python-dotenv==1.2.2
