@@ -18,10 +18,11 @@ was absent, and served weather data on retry. Flat price 0.01 USDC.
   discovery (`/health`, `/docs`, `/.well-known/*`).
 - The mock seller no longer emits 402 — WAF gates payment.
 
-## Parking lot
-The WAF `Monetize` action + WebACL `MonetizationConfig` (base 0.01 USDC × 1 on
-`/weather`, payee `weather_api_recipient_address`, BASE_SEPOLIA, TEST mode) are an AWS
-WAF **preview** capability the Terraform AWS provider does not yet model. They are
-captured as a commented HCL block in `cloudfront_waf.tf`. **Waiting for final
-validation once the provider/CFN support is out — currently parking lot.** Provider
-support tracked separately: https://github.com/hashicorp/terraform-provider-aws/issues/48418 .
+## IaC support status
+AWS WAF AI traffic monetization is **GA** (configurable via the WAF console and API
+today). The WAF `Monetize` action + WebACL `MonetizationConfig` (base 0.01 USDC × 1 on
+`/weather`, payee `weather_api_recipient_address`, BASE_SEPOLIA, TEST mode) are **not
+yet modeled by the Terraform AWS provider** — provider support is expected to follow
+shortly. They are captured as a commented HCL block in `cloudfront_waf.tf`, to be
+enabled once the provider exposes the fields. Provider support tracked separately:
+https://github.com/hashicorp/terraform-provider-aws/issues/48418 .

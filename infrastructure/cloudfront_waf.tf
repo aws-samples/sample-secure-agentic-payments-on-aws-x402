@@ -5,10 +5,11 @@
 # the Weather API and AWS WAF charges per request natively. The payer-side Payment
 # Governor API is intentionally NOT fronted here.
 #
-# PARKING LOT: the WAF `Monetize` rule action and WebACL `MonetizationConfig` are an
-# AWS WAF preview capability the Terraform AWS provider does not yet model. The
-# WebACL below is real (Bot Control + allow rules); the monetization block is a
-# commented spec applied once provider support ships. Tracking: https://github.com/hashicorp/terraform-provider-aws/issues/48418 .
+# NOTE: AWS WAF AI traffic monetization is GA, but the WAF `Monetize` rule action and
+# WebACL `MonetizationConfig` are not yet modeled by the Terraform AWS provider
+# (provider support is expected to follow shortly). The WebACL below is real (Bot
+# Control + allow rules); the monetization block is a commented spec to add once the
+# provider exposes the fields. Tracking: https://github.com/hashicorp/terraform-provider-aws/issues/48418 .
 # =============================================================================
 
 # CLOUDFRONT-scoped WAF must be created in us-east-1.
@@ -157,9 +158,9 @@ resource "aws_wafv2_web_acl" "x402_seller" {
   }
 
   # ---------------------------------------------------------------------------
-  # PARKING LOT — native x402 monetization (NOT YET SUPPORTED by the TF provider).
+  # NATIVE x402 MONETIZATION — GA in AWS WAF, NOT YET in the Terraform AWS provider.
   #
-  # Once `aws_wafv2_web_acl` supports the preview fields, add:
+  # Once `aws_wafv2_web_acl` exposes these fields, add:
   #
   #   rule {
   #     name     = "Monetize-weather"
