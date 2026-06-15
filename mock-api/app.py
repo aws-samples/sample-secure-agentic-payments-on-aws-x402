@@ -1,17 +1,16 @@
 """
-Mock Weather API with HTTP 402 Payment Required
+Mock Weather API seller (origin behind CloudFront + AWS WAF).
 
-This API demonstrates the HTTP 402 payment flow by:
-1. Returning 402 Payment Required on first request
-2. Validating payment proof on retry
-3. Returning weather data after payment
+Payment is gated natively by AWS WAF x402 at the CloudFront edge. This origin no
+longer emits HTTP 402 or validates payment proofs; it always serves weather data.
+The X-Payment-Proof header is retained only for backward API compatibility and is
+ignored.
 
-For demo purposes, the recipient address is the same as the payer
-(your wallet), so you're essentially paying yourself.
+For demo purposes, the recipient address is the same as the payer (your wallet),
+so you're essentially paying yourself.
 """
 
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from pydantic import BaseModel
@@ -65,12 +64,6 @@ class WeatherResponse(BaseModel):
     payment_verified: bool
 
 
-class PaymentRequiredResponse(BaseModel):
-    error: str
-    message: str
-    payment_details: dict
-
-
 @app.get("/")
 def root():
     """Root endpoint with API information"""
@@ -98,37 +91,12 @@ def get_weather(
 ):
     """
     Get weather data for a city.
-    
-    First request: Returns 402 Payment Required
-    Retry with payment proof: Returns weather data
+
+    Payment is now gated by AWS WAF native x402 at the CloudFront edge, not by
+    this origin. The x_payment_proof header is ignored (kept only for API
+    compatibility); the origin always serves weather data.
     """
-    if not x_payment_proof:
-        # No payment proof - return 402 Payment Required
-        headers = {
-            "X-Payment-Amount": "0.01",
-            "X-Payment-Recipient": RECIPIENT_ADDRESS,
-            "X-Payment-Token": "USDC",
-            "X-Payment-Network": "ethereum"
-        }
-        
-        content = {
-            "error": "Payment Required",
-            "message": f"Weather data for {city} requires payment",
-            "payment_details": {
-                "amount": "0.01",
-                "recipient": RECIPIENT_ADDRESS,
-                "token": "USDC",
-                "network": "ethereum"
-            }
-        }
-        
-        return JSONResponse(
-            status_code=402,
-            content=content,
-            headers=headers
-        )
-    
-    # Payment proof provided - return weather data
+    # payment now gated by AWS WAF native x402, not the origin
     weather = WEATHER_DATA.get(city)
     if not weather:
         # Generate random weather for unknown cities
