@@ -101,3 +101,15 @@ variable "weather_api_recipient_address" {
   type        = string
   default     = "0x7ec0A72Cd385063408f05f45539AA940722097Dd"
 }
+
+variable "waf_base_price_usdc" {
+  description = "Base price (decimal USDC) for the native WAF x402 MonetizationConfig. Derived from the mock seller's 0.01 USDC charge."
+  type        = string
+  default     = "0.01"
+}
+
+variable "waf_payment_chain" {
+  description = "Payment network for native WAF x402 MonetizationConfig (e.g. BASE_SEPOLIA). The demo backend used Ethereum Sepolia; native WAF monetization models Base."
+  type        = string
+  default     = "BASE_SEPOLIA"
+}
