@@ -24,4 +24,4 @@ The WAF `Monetize` action + WebACL `MonetizationConfig` (base 0.01 USDC × 1 on
 WAF **preview** capability the Terraform AWS provider does not yet model. They are
 captured as a commented HCL block in `cloudfront_waf.tf`. **Waiting for final
 validation once the provider/CFN support is out — currently parking lot.** Provider
-support tracked separately: `<TF ISSUE>`.
+support tracked separately: https://github.com/hashicorp/terraform-provider-aws/issues/48418 .

@@ -8,7 +8,7 @@
 # PARKING LOT: the WAF `Monetize` rule action and WebACL `MonetizationConfig` are an
 # AWS WAF preview capability the Terraform AWS provider does not yet model. The
 # WebACL below is real (Bot Control + allow rules); the monetization block is a
-# commented spec applied once provider support ships. Tracking: <TF ISSUE>.
+# commented spec applied once provider support ships. Tracking: https://github.com/hashicorp/terraform-provider-aws/issues/48418 .
 # =============================================================================
 
 # CLOUDFRONT-scoped WAF must be created in us-east-1.
@@ -191,7 +191,7 @@ resource "aws_wafv2_web_acl" "x402_seller" {
   #     currency_mode = "TEST"
   #   }
   #
-  # Tracking: <TF ISSUE>  (separate Terraform-provider contribution process).
+  # Tracking: https://github.com/hashicorp/terraform-provider-aws/issues/48418  (separate Terraform-provider contribution process).
   # ---------------------------------------------------------------------------
 }
 
